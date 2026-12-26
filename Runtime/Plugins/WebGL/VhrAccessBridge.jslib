@@ -64,7 +64,8 @@ var VhrAccessBridgeLib = {
         hasPrice: hasPrice,
         price: hasPrice ? Math.floor(price) : 0,
         inSubscription: s.inSubscription === true,
-        hasDemo: s.hasDemo === true
+        hasDemo: s.hasDemo === true,
+        demoInterstitials: s.demoInterstitials === true
       };
     },
 

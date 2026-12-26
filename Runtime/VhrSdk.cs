@@ -17,10 +17,10 @@ namespace VhrGames.Sdk
     /// instances are bound here too (hybrid mode), so library code can rely on
     /// either path. Not thread-safe; initialize from the main thread.
     /// </remarks>
-    public static class VhrSdk
+    public static partial class VhrSdk
     {
         /// <summary>SDK semantic version. Mirrored into the build marker and sent as <c>X-Vhr-Sdk-Version</c>.</summary>
-        public const string SdkVersion = "1.15.1";
+        public const string SdkVersion = "1.16.0";
 
         private static VhrSession _session;
         private static VhrSdkOptions _options;
@@ -326,6 +326,7 @@ namespace VhrGames.Sdk
             Achievements = null;
             GameSessions = null;
             VhrAdsService.ResetShared();
+            Live.Reset();
             Ads = null;
             VhrSavesService.ResetShared();
             Saves = null;

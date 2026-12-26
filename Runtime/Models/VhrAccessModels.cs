@@ -10,7 +10,7 @@ namespace VhrGames.Sdk
         Regular = 0,
 
         /// <summary>
-        /// Премиум-игра: платная (покупка за монеты и/или подписка Premium), без рекламы, может
+        /// Премиум-игра: платная (покупка за монеты и/или подписка Premium), может
         /// иметь демо-версию. Премиум-статус ставит только администратор платформы при модерации.
         /// </summary>
         Premium = 1
@@ -110,6 +110,9 @@ namespace VhrGames.Sdk
         /// <summary>У премиум-игры есть демо-версия.</summary>
         public bool HasDemo { get; set; }
 
+        /// <summary>Сервер разрешил межстраничную рекламу в демо. Для полной версии всегда false.</summary>
+        public bool DemoInterstitials { get; set; }
+
         /// <summary>Откуда SDK узнал это состояние (для логов; правда — <see cref="VhrAccessOrigin.Server"/>).</summary>
         public VhrAccessOrigin Origin { get; set; }
 
@@ -145,7 +148,7 @@ namespace VhrGames.Sdk
             Source == other.Source &&
             PriceCoins == other.PriceCoins &&
             InSubscription == other.InSubscription &&
-            HasDemo == other.HasDemo;
+            HasDemo == other.HasDemo && DemoInterstitials == other.DemoInterstitials;
 
         /// <summary>Копия (SDK отдаёт игре копии — правка объекта игрой не меняет кэш SDK).</summary>
         public VhrAccessState Clone() => (VhrAccessState)MemberwiseClone();
@@ -277,7 +280,7 @@ namespace VhrGames.Sdk
         /// обычной игры доступ всегда полный; у премиум-игры неизвестный доступ — демо (если оно есть) или «нет».
         /// </summary>
         internal static VhrAccessState FromParts(string gameType, string access, string source,
-            int? price, bool inSubscription, bool hasDemo, VhrAccessOrigin origin)
+            int? price, bool inSubscription, bool hasDemo, VhrAccessOrigin origin, bool demoInterstitials = false)
         {
             var gt = ParseGameType(gameType);
             var acc = ParseAccess(access);
@@ -321,6 +324,9 @@ namespace VhrGames.Sdk
                 case VhrAccessLevel.Demo:
                     st.Source = VhrAccessSource.Demo;
                     st.HasDemo = true;
+                    st.DemoInterstitials = demoInterstitials && hasDemo && gt == VhrGameType.Premium
+                        && acc == VhrAccessLevel.Demo && src == VhrAccessSource.Demo
+                        && (origin == VhrAccessOrigin.Server || origin == VhrAccessOrigin.Host);
                     break;
                 default:
                     st.Source = VhrAccessSource.None;
@@ -349,7 +355,7 @@ namespace VhrGames.Sdk
                     price,
                     ReadBool(t, "inSubscription"),
                     ReadBool(t, "hasDemo"),
-                    origin);
+                    origin, ReadBool(t, "demoInterstitials"));
             }
             catch
             {

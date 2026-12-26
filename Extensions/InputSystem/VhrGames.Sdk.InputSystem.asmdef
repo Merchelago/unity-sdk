@@ -1,0 +1,10 @@
+{
+  "name": "VhrGames.Sdk.InputSystem",
+  "rootNamespace": "VhrGames.Sdk",
+  "references": ["VhrGames.Sdk", "Unity.InputSystem"],
+  "autoReferenced": true,
+  "defineConstraints": ["ENABLE_INPUT_SYSTEM", "VHR_INPUT_PACKAGE"],
+  "versionDefines": [
+    { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "VHR_INPUT_PACKAGE" }
+  ]
+}

@@ -40,8 +40,8 @@ namespace VhrGames.Sdk
     /// только один показ; повторный вызов во время показа → <see cref="VhrAdStatus.Cooldown"/>.
     /// </para>
     /// <para>
-    /// <b>Премиум-игры (SDK 1.13.0+).</b> В премиум-игре рекламы нет — ни в полном доступе, ни в
-    /// демо: <see cref="IsSupported"/> = <c>false</c>, а показы сразу возвращают
+    /// <b>Премиум-игры.</b> Только межстраничная реклама в подтверждённом демо
+    /// при <see cref="VhrAccessState.DemoInterstitials"/>. Остальные показы возвращают
     /// <see cref="VhrAdStatus.Unavailable"/> (причина <c>premium_game</c>) без запроса к сайту и без
     /// <see cref="OnAdOpened"/>. Тип игры SDK берёт из <see cref="IVhrAccess.Current"/>. Одна сборка
     /// работает в обоих режимах: пока игра обычная, реклама показывается как раньше.
@@ -67,7 +67,7 @@ namespace VhrGames.Sdk
         /// <summary>
         /// Есть ли смысл показывать рекламные кнопки: на WebGL — игра открыта во
         /// фрейме страницы VHR; в редакторе/не-WebGL — <c>true</c> (симуляция). В премиум-игре
-        /// (SDK 1.13.0+) — всегда <c>false</c>: рекламы там нет.
+        /// разрешены только межстраничные показы в демо. Наградную кнопку скройте.
         /// Даже при <c>true</c> конкретный показ может вернуть <see cref="VhrAdStatus.Unavailable"/>.
         /// </summary>
         bool IsSupported { get; }
@@ -179,13 +179,22 @@ namespace VhrGames.Sdk
 
         /// <inheritdoc />
         public bool IsSupported =>
-            !IsPremiumGame() && (!VhrWebGlAdsChannel.IsSupported || VhrWebGlAdsChannel.IsHosted());
+            CanRequest(VhrAdKind.Interstitial) && (!VhrWebGlAdsChannel.IsSupported || VhrWebGlAdsChannel.IsHosted());
 
-        // SDK 1.13.0: в премиум-игре (любой доступ) реклама не показывается — ни сайтом, ни игрой.
-        private bool IsPremiumGame()
+        internal static bool IsAllowed(VhrAccessState s, VhrAdKind kind) =>
+            s != null && (!s.IsPremium || (s.IsDemo && s.DemoInterstitials && kind == VhrAdKind.Interstitial));
+
+        private bool CanRequest(VhrAdKind kind)
         {
-            try { return VhrAccessService.Peek(_options).IsPremium; }
+            try { return IsAllowed(VhrAccessService.Peek(_options), kind); }
             catch { return false; }
+        }
+
+        internal static void OnAccessChanged(VhrAccessState state)
+        {
+            var service = _shared;
+            if (service?._activeRequestId != null && !IsAllowed(state, service._activeKind))
+                service.Complete(service._activeRequestId, VhrAdStatus.Unavailable, "premium_game");
         }
 
         /// <inheritdoc />
@@ -236,9 +245,9 @@ namespace VhrGames.Sdk
 
             if (_disposed)
                 return new VhrAdResult { Kind = kind, Status = VhrAdStatus.Unavailable, Reason = "disposed" };
-            if (IsPremiumGame())
+            if (!CanRequest(kind))
             {
-                // Без запроса к сайту и без OnAdOpened/OnAdClosed: в премиум-играх рекламы нет.
+                // Запрещённый формат не вызывает запрос к сайту и события открытия.
 #if UNITY_EDITOR
                 _log.Info($"Ads: {kind} — премиум-игра (симуляция доступа в окне VHR), реклама не показывается: Unavailable.");
 #else
@@ -350,12 +359,14 @@ namespace VhrGames.Sdk
             {
                 // Кадр, чтобы вызывающий успел подписаться/дождаться — как с реальным хостом.
                 await Awaitable.NextFrameAsync();
+                if (!CanRequest(kind)) { Complete(requestId, VhrAdStatus.Unavailable, "premium_game"); return; }
                 RaiseOpened(requestId);
 
                 var delay = Mathf.Max(0f, _options.AdsSimulationDelaySeconds);
                 var end = Time.realtimeSinceStartup + delay;
-                while (Time.realtimeSinceStartup < end && _activeRequestId == requestId)
+                while (Time.realtimeSinceStartup < end && _activeRequestId == requestId && CanRequest(kind))
                     await Awaitable.NextFrameAsync();
+                if (!CanRequest(kind)) { Complete(requestId, VhrAdStatus.Unavailable, "premium_game"); return; }
 
                 var status = kind == VhrAdKind.Rewarded && mode == VhrAdSimulationMode.Success
                     ? VhrAdStatus.Rewarded
@@ -420,37 +431,17 @@ namespace VhrGames.Sdk
         /// </summary>
         private sealed class PauseState
         {
-            private bool _paused;
-            private float _timeScale;
-            private bool _audioPaused;
-            private CursorLockMode _lockMode;
-            private bool _cursorVisible;
+            private VhrPauseScope _scope;
 
             public void Pause()
             {
-                if (_paused) return;
-                _paused = true;
-                _timeScale = Time.timeScale;
-                _audioPaused = AudioListener.pause;
-                _lockMode = Cursor.lockState;
-                _cursorVisible = Cursor.visible;
-
-                Time.timeScale = 0f;
-                AudioListener.pause = true;
-                // Иначе в шутерах (pointer lock) игрок не сможет нажать «Закрыть» на рекламе.
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                _scope ??= new VhrPauseScope();
             }
 
             public void Resume()
             {
-                if (!_paused) return;
-                _paused = false;
-                Time.timeScale = _timeScale;
-                AudioListener.pause = _audioPaused;
-                // На WebGL повторный захват курсора браузер разрешит только по клику игрока.
-                Cursor.lockState = _lockMode;
-                Cursor.visible = _cursorVisible;
+                _scope?.Dispose();
+                _scope = null;
             }
         }
     }

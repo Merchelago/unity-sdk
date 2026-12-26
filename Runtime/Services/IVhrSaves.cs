@@ -427,7 +427,7 @@ namespace VhrGames.Sdk
     /// В режиме Simulation (Editor) локальные файлы не пишутся — «облако» и так на диске.
     /// </para>
     /// </remarks>
-    public sealed class VhrSavesService : IVhrSaves, IDisposable
+    public sealed partial class VhrSavesService : IVhrSaves, IDisposable
     {
         /// <summary>Слот по умолчанию.</summary>
         public const string DefaultSlot = "default";
@@ -702,6 +702,7 @@ namespace VhrGames.Sdk
 #if UNITY_EDITOR
             if (IsSimulation)
             {
+                VhrSimulation.RequireAccount();
                 var sim = VhrEditorSaves.List(out var retryAfter);
                 await Task.Yield(); // как с сервером: результат — не синхронно
                 if (sim == null)
@@ -1160,6 +1161,9 @@ namespace VhrGames.Sdk
 
         private void RaiseAutoSaveResult(string s, VhrSaveWriteResult r)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (r != null) VhrTesterPanel.RecordSave(r.Error);
+#endif
             try { OnAutoSaveResult?.Invoke(s, r); }
             catch (Exception e) { _log.Error("Saves: обработчик OnAutoSaveResult упал: " + e); }
         }
@@ -1585,7 +1589,7 @@ namespace VhrGames.Sdk
 #if UNITY_EDITOR
             if (IsSimulation)
             {
-                var sim = VhrEditorSaves.Get(s);
+                var sim = VhrSimulation.ReadFailure(s) ?? VhrEditorSaves.Get(s);
                 await Task.Yield();
                 return sim;
             }
@@ -1642,7 +1646,7 @@ namespace VhrGames.Sdk
             if (IsSimulation)
             {
                 NoteWrite();
-                var sim = VhrEditorSaves.Put(s, data, expected);
+                var sim = VhrSimulation.WriteFailure(s) ?? VhrEditorSaves.Put(s, data, expected);
                 await Task.Yield();
                 return sim;
             }
@@ -1701,7 +1705,7 @@ namespace VhrGames.Sdk
             if (IsSimulation)
             {
                 NoteWrite();
-                var sim = VhrEditorSaves.Delete(s);
+                var sim = VhrSimulation.WriteFailure(s) ?? VhrEditorSaves.Delete(s);
                 await Task.Yield();
                 return sim;
             }
@@ -1996,6 +2000,9 @@ namespace VhrGames.Sdk
 
         private VhrSaveWriteResult Log(VhrSaveWriteResult r)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            VhrTesterPanel.RecordSave(r.Error);
+#endif
             if (r.Ok) _log.Verbose($"Saves: слот '{r.Slot}' записан, версия {r.Version} ({r.RawSize} Б, сжато {r.StoredSize} Б).");
             else if (r.Error == VhrSaveError.Conflict) _log.Verbose($"Saves: запись слота '{r.Slot}' — конфликт версий, на сервере версия {r.ServerVersion}.");
             else _log.Warn($"Saves: записать слот '{r.Slot}' не удалось — {r.Error} ({r.ErrorCode}). {r.Message}");

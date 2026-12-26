@@ -172,6 +172,9 @@ namespace VhrGames.Sdk
 
         internal static void SetOnline(bool online)
         {
+#if UNITY_EDITOR
+            if (VhrSimulation.Offline) online = false;
+#endif
             EnsureInitialized();
             if (_online == online) return;
             _online = online;

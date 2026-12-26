@@ -85,6 +85,14 @@ namespace VhrGames.Sdk
             bool allowNotImplemented = false,
             CancellationToken ct = default)
         {
+#if UNITY_EDITOR
+            if (_options.IsEditorSimulation && VhrSimulation.Active)
+            {
+                ct.ThrowIfCancellationRequested();
+                VhrSimulation.RequireAccount();
+                throw new VhrSdkException("simulation_only", "Симулятор отключил HTTP для сервисов без локальной реализации.");
+            }
+#endif
             // VhrRawJson — уже готовый JSON (JsonUtility не умеет null у long? и т.п.).
             string json = body == null ? null
                 : body is VhrRawJson rawJson ? rawJson.Json

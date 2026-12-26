@@ -145,6 +145,9 @@ namespace VhrGames.Sdk.Editor
                 VhrEditorSandbox.SimAccess = (VhrEditorSandbox.SimAccessMode)picked;
 
             var mode = VhrEditorSandbox.SimAccess;
+            if (mode == VhrEditorSandbox.SimAccessMode.PremiumDemo)
+                VhrEditorSandbox.SimDemoInterstitials = EditorGUILayout.ToggleLeft(
+                    "Разрешить межстраничную рекламу в демо", VhrEditorSandbox.SimDemoInterstitials);
             using (new EditorGUI.DisabledScope(mode == VhrEditorSandbox.SimAccessMode.Regular))
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -183,7 +186,7 @@ namespace VhrGames.Sdk.Editor
                 EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.LabelField(
                 "В Editor доступ всегда симулируется (и в Simulation, и в Live): его отдают VhrSdk.Access.GetAsync / Current, " +
-                "а переключатель и кнопки во время Play присылают AccessChanged. В премиум-игре реклама → Unavailable, " +
+                "а переключатель и кнопки во время Play присылают AccessChanged. В полной версии реклама → Unavailable, " +
                 "в демо товары каталога → Forbidden (demo_access). Что сервер отвечает тестовому игроку, показывает " +
                 "«Проверить все API». Настоящий премиум-статус ставит только администратор платформы — заявка в кабинете " +
                 "разработчика (игра → Премиум).",

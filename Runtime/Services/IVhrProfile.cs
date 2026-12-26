@@ -75,6 +75,14 @@ namespace VhrGames.Sdk
         /// <inheritdoc />
         public async Task<VhrUser> GetMeAsync(CancellationToken ct = default)
         {
+#if UNITY_EDITOR
+            if (_options.IsEditorSimulation && VhrSimulation.Active)
+            {
+                ct.ThrowIfCancellationRequested();
+                VhrSimulation.RequireAccount();
+                return new VhrUser { id = "sbx_local", nickName = "Тестовый игрок", isSandbox = true, roles = new[] { "User" } };
+            }
+#endif
             var user = await _api.SendAsync<VhrUser>("GET", Url("me"), ct: ct);
             if (user != null)
                 user.roles ??= Array.Empty<string>();

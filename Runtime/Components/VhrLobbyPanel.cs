@@ -55,7 +55,12 @@ namespace VhrGames.Sdk
         // Текущий матч (после старта) — для игровой логики (спавн игроков/ботов).
         public VhrMatchInfo CurrentMatch => _match;
 
-        private void OnEnable() => TrySubscribe();
+        private void OnEnable()
+        {
+            if (string.IsNullOrEmpty(_joinCode) && !string.IsNullOrEmpty(VhrLaunchLinks.Lobby))
+                _joinCode = VhrLaunchLinks.Lobby;
+            TrySubscribe();
+        }
         private void OnDisable() => Unsubscribe();
 
         private void TrySubscribe()
@@ -170,9 +175,10 @@ namespace VhrGames.Sdk
         private void OnGUI()
         {
             if (!drawGui) return;
+            using var fontScope = new VhrUi.PanelFontScope(GUI.skin);
             if (!_subscribed) TrySubscribe();
 
-            GUILayout.BeginArea(new Rect(16, 16, 360, Screen.height - 32), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(16, 16, Mathf.Min(360, Screen.width - 32), Screen.height - 32), GUI.skin.box);
             GUILayout.Label("<b>VHR Лобби</b>");
 
             if (Lobby == null)
@@ -220,7 +226,7 @@ namespace VhrGames.Sdk
             GUILayout.Space(8);
             GUILayout.Label("Войти по коду:");
             GUILayout.BeginHorizontal();
-            _joinCode = GUILayout.TextField(_joinCode ?? "", 8, GUILayout.Width(120));
+            _joinCode = GUILayout.TextField(_joinCode ?? "", 48, GUILayout.Width(120));
             if (GUILayout.Button("Войти") && !string.IsNullOrWhiteSpace(_joinCode))
                 JoinLobby(_joinCode.Trim().ToUpperInvariant());
             GUILayout.EndHorizontal();
@@ -238,6 +244,12 @@ namespace VhrGames.Sdk
         {
             if (_lobby == null) { GUILayout.Label("…"); return; }
             GUILayout.Label($"Код лобби: <b>{_lobby.code}</b>  ({_lobby.members?.Length ?? 0}/{_lobby.maxPlayers})");
+            if (VhrLaunchLinks.ValidLobby(_lobby.code) && GUILayout.Button("Скопировать приглашение"))
+            {
+                var link = VhrSdk.InviteLobby(_lobby);
+                GUIUtility.systemCopyBuffer = link;
+                _status = link;
+            }
             GUILayout.Space(4);
 
             bool iAmHost = Lobby.IsHost;

@@ -436,7 +436,16 @@ namespace VhrGames.Sdk
             {
 #if UNITY_EDITOR
                 if (IsSimulation)
+                {
+                    if (VhrSimulation.Offline || VhrSimulation.Guest)
+                    {
+                        var denied = VhrPurchaseResult.Fail(VhrSimulation.Offline ? VhrPurchaseStatus.Error :
+                            VhrPurchaseStatus.Forbidden, VhrSimulation.Code, VhrSimulation.Reason, itemId, quantity, extId);
+                        denied.IsTest = true;
+                        return denied;
+                    }
                     return await SimulatePurchaseAsync(itemId, quantity, extId);
+                }
 #endif
                 // WebGL вне страницы платформы: окна подтверждения нет — даже не
                 // создаём намерение на сервере.

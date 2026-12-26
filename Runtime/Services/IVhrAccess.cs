@@ -22,8 +22,8 @@ namespace VhrGames.Sdk
     /// перезапускать игру после покупки не нужно.
     /// </para>
     /// <para>
-    /// <b>Связанные правила.</b> В премиум-игре (и в полном доступе, и в демо) рекламы нет:
-    /// <see cref="IVhrAds"/> сразу возвращает <see cref="VhrAdStatus.Unavailable"/> без запроса к сайту.
+    /// <b>Связанные правила.</b> В премиум-играх межстраничный показ требует подтверждённого
+    /// <see cref="VhrAccessState.DemoInterstitials"/>. Полный доступ выключает рекламу.
     /// Товары каталога (<see cref="IVhrEconomy.PurchaseAsync(string, int, CancellationToken)"/>)
     /// продаются только при полном доступе: в демо покупка сразу возвращает
     /// <see cref="VhrPurchaseStatus.Forbidden"/> с кодом <c>demo_access</c> (сервер тоже откажет).
@@ -145,7 +145,7 @@ namespace VhrGames.Sdk
             VhrEditorSandbox.SimAccessChanged += OnSimAccessChanged;
             if (_cache.IsPremium)
                 _log.Info($"Access: симуляция доступа в Editor — {VhrEditorSandbox.DescribeSimAccess()} " +
-                          "(окно VHR → Тестирование в Editor). Реклама в премиум-игре не показывается.");
+                          $"(окно VHR → Тестирование в Editor). Межстраничная реклама в демо: {_cache.DemoInterstitials}.");
 #else
             // WebGL: слушаем хост сразу, чтобы vhr:access:changed доходил до игры ещё до первого запроса.
             VhrWebGlAccessChannel.EnsureInitialized();
@@ -392,6 +392,8 @@ namespace VhrGames.Sdk
             try
             {
 #if UNITY_EDITOR
+                if (_options.IsEditorSimulation && (VhrSimulation.Offline || VhrSimulation.Guest))
+                    return LogResult(Fail(VhrAccessPurchaseStatus.Unavailable, VhrSimulation.Code, VhrSimulation.Reason));
                 return LogResult(await SimulatePurchaseAsync());
 #else
                 if (!VhrWebGlAccessChannel.IsSupported || !VhrWebGlAccessChannel.IsHosted())
@@ -594,6 +596,7 @@ namespace VhrGames.Sdk
         private void Notify(VhrAccessState st)
         {
             _lastNotified = st.Clone();
+            VhrAdsService.OnAccessChanged(st);
             _log.Verbose("Access: доступ изменился — " + st);
             try { AccessChanged?.Invoke(st.Clone()); }
             catch (Exception e) { _log.Error("Access: обработчик AccessChanged упал: " + e); }

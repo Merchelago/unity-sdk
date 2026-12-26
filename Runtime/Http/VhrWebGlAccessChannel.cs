@@ -58,6 +58,7 @@ namespace VhrGames.Sdk
             public int price;
             public bool inSubscription;
             public bool hasDemo;
+            public bool demoInterstitials;
             public string result;
             public string error;
 
@@ -65,7 +66,7 @@ namespace VhrGames.Sdk
             internal VhrAccessState ToState() =>
                 hasState
                     ? VhrAccessCodec.FromParts(gameType, access, source, hasPrice ? price : (int?)null,
-                        inSubscription, hasDemo, VhrAccessOrigin.Host)
+                        inSubscription, hasDemo, VhrAccessOrigin.Host, demoInterstitials)
                     : null;
         }
 

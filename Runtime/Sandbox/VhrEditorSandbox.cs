@@ -421,6 +421,17 @@ namespace VhrGames.Sdk
         }
 
         /// <summary>Состояние доступа по настройкам симуляции (<see cref="VhrAccessOrigin.Simulation"/>).</summary>
+        internal static bool SimDemoInterstitials
+        {
+            get => EditorPrefs.GetBool(Prefix + "SimDemoInterstitials", true);
+            set
+            {
+                if (SimDemoInterstitials == value) return;
+                EditorPrefs.SetBool(Prefix + "SimDemoInterstitials", value);
+                if (SimAccess == SimAccessMode.PremiumDemo) RaiseSimAccessChanged();
+            }
+        }
+
         internal static VhrAccessState BuildSimAccessState()
         {
             var mode = SimAccess;
@@ -446,6 +457,7 @@ namespace VhrGames.Sdk
                     st.Access = VhrAccessLevel.Demo;
                     st.Source = VhrAccessSource.Demo;
                     st.HasDemo = true;
+                    st.DemoInterstitials = SimDemoInterstitials;
                     break;
                 default:
                     st.Access = VhrAccessLevel.None;
